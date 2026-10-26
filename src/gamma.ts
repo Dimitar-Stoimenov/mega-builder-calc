@@ -43,6 +43,9 @@ export const LEAGUES: Record<string, LeagueRef & { label: string }> = {
   bulgaria: { tag: 104936, label: 'Bulgaria First League' },
   serbia: { tag: 104932, label: 'Serbia SuperLiga' },
   romania: { series: 10971, label: 'Romania SuperLiga' },
+  // Süper Lig: tag 102564 (series 10292), read from Gamma /sports 2026-10-26 — 91 of the
+  // first 100 open events are "X vs. Y" fixtures + their companion events.
+  turkey: { tag: 102564, label: 'Turkey Süper Lig' },
   tennis: { tag: 864, label: 'Tennis' },
 };
 
