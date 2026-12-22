@@ -14,7 +14,7 @@ No server — the page fetches Polymarket's Gamma API directly (CORS is `*`). De
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 134 tests (combo grid-verification, classify, hedge math)
+npm test         # 137 tests (combo grid-verification, classify, hedge math, Gamma selector)
 npm run build    # type-check + static build to dist/
 ```
 
@@ -31,7 +31,7 @@ fee-adjusted cost < `1/coef`, it's guaranteed profit.
   Poly-buildable tokens (exact scores ≤ 3-3, or whole-market outcomes like BTTS-No / Draw-No), at most 3 tokens per hedge, never Win-to-Nil.
 - **`classify.ts`** — turns free-typed legs into a known combo (order-independent). Unknown
   combos fail explicitly — never a guess.
-- **`gamma.ts`** — browser Gamma client. Fetches a league (by tag *or* series — some leagues
+- **`gamma.ts`** — browser Gamma client. Fetches a league (by tag, series *or* a hand-picked slug list = the Custom category — some leagues
   like Romania are series-only) and resolves each hedge token to a live bid/ask.
 - **`hedge.ts`** — the lock/edge math (fee-adjusted), the **liquidity guard** (wide-spread
   markets flagged), and the **min-coef gate** (2-leg ≥2.00 / 3-leg ≥3.00 sanity check).

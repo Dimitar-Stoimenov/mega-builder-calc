@@ -11,8 +11,20 @@ import type { PolyMarketRef } from './combos.ts';
 
 const GAMMA = 'https://gamma-api.polymarket.com';
 
-/** A league selector: a tag id OR a series id (some leagues are series-only). */
-export type LeagueRef = { tag: number } | { series: number };
+/** A league selector: a tag id OR a series id (some leagues are series-only), OR a
+ *  hand-picked list of event slugs (the Custom category: games outside every league here). */
+export type LeagueRef = { tag: number } | { series: number } | { slugs: string[] };
+
+/** The Gamma /events query part that selects a league's events. */
+export function leagueSelector(ref: LeagueRef): string {
+  if ('slugs' in ref) return ref.slugs.map((s) => `slug=${encodeURIComponent(s)}`).join('&');
+  return 'series' in ref ? `series_id=${ref.series}` : `tag_id=${ref.tag}`;
+}
+
+/** A match's event slugs: the main event + its companion events (O/U and BTTS live in
+ *  "more-markets", exact scores in "exact-score"). */
+const matchSlugs = (base: string): string[] =>
+  [base, ...['more-markets', 'halftime-result', 'first-to-score', 'exact-score'].map((x) => `${base}-${x}`)];
 
 /** Known leagues (mirrors poly-odds-board). Series-only ones use `series`. */
 export const LEAGUES: Record<string, LeagueRef & { label: string }> = {
@@ -47,6 +59,10 @@ export const LEAGUES: Record<string, LeagueRef & { label: string }> = {
   // first 100 open events are "X vs. Y" fixtures + their companion events.
   turkey: { tag: 102564, label: 'Turkey Süper Lig' },
   tennis: { tag: 864, label: 'Tennis' },
+  // CUSTOM: hand-picked games that sit in no league above. Add a game = add its Poly event
+  // slug (the last part of its polymarket.com/event/… link). A played game drops out by itself.
+  //   isc-int-laz-2026-12-22 = Inter Milano vs. Lazio Rome, Supercoppa Italiana (user, 2026-12-22).
+  custom: { slugs: [...matchSlugs('isc-int-laz-2026-12-22')], label: 'Custom' },
 };
 
 export interface RawMarket {
@@ -75,7 +91,7 @@ function num(v: unknown): number | null {
 
 /** Fetch a league's near-term fixtures (grouped by match, deduped markets). */
 export async function fetchFixtures(ref: LeagueRef, windowHours = 96): Promise<Fixture[]> {
-  const selector = 'series' in ref ? `series_id=${ref.series}` : `tag_id=${ref.tag}`;
+  const selector = leagueSelector(ref);
   const now = Date.now(), end = now + windowHours * 3600_000;
   const byMatch: Record<string, Fixture> = {};
 
