@@ -211,7 +211,7 @@ export function resolveQuote(fx: Fixture, ref: PolyMarketRef): Quote {
     }
     case 'exact': {
       const mk = M.find((m) => new RegExp(`exact score:.*\\b${ref.h}\\s*-\\s*${ref.a}\\b`, 'i').test(m.question));
-      return twoWay(mk, ref.side === 'no', `Exact ${ref.h}-${ref.a}${ref.side === 'no' ? ' No' : ''}`); // the YES token; side 'no' = its complement
+      return twoWay(mk, false, `Exact ${ref.h}-${ref.a}`); // buy the YES token
     }
     case 'winToNil': {
       // Poly may not always list "win to nil" directly; try a couple of phrasings.

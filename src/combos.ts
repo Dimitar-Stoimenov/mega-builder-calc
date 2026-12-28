@@ -37,7 +37,7 @@ export type ScorePred = (s: Score) => boolean;
  *   win    -> "Will {team} win …?"        (buy 'no' or 'yes'); side which=home|away
  *   winToNil -> "{team} to win to nil"    (buy 'yes')  — home/away
  *   ou     -> "…: O/U <line>" goals       (buy 'under' = complement of the Over)
- *   exact  -> "Exact Score: … h-a?"       (buy 'yes'; side 'no' = buy the No token, 2026-12-28)  — only h,a ≤ 3
+ *   exact  -> "Exact Score: … h-a?"       (buy 'yes')  — only h,a ≤ 3
  */
 export type PolyMarketRef =
   | { kind: 'btts'; side: 'yes' | 'no' }
@@ -45,7 +45,7 @@ export type PolyMarketRef =
   | { kind: 'win'; team: 'home' | 'away'; side: 'yes' | 'no' }
   | { kind: 'winToNil'; team: 'home' | 'away' }
   | { kind: 'ou'; line: string; side: 'over' | 'under' }
-  | { kind: 'exact'; h: number; a: number; side?: 'yes' | 'no' };
+  | { kind: 'exact'; h: number; a: number };
 
 export interface HedgeToken {
   id: string;
@@ -99,8 +99,6 @@ const noAwayWin: HedgeToken = { id: 'no-away', label: 'Away Win = No', market: {
 const yesAwayWin: HedgeToken = { id: 'away-win', label: 'Away Win = Yes', market: { kind: 'win', team: 'away', side: 'yes' }, pays: awayWin };
 const yesHomeWin: HedgeToken = { id: 'home-win', label: 'Home Win = Yes', market: { kind: 'win', team: 'home', side: 'yes' }, pays: homeWin };
 const exact = (H: number, A: number): HedgeToken => ({ id: `${H}-${A}`, label: `Exact ${H}-${A}`, market: { kind: 'exact', h: H, a: A }, pays: exactP(H, A) });
-// NO on an exact score (2026-12-28): pays on EVERY score but that one — the whole lose-region of a bet that wins on one score only.
-const noExact = (H: number, A: number): HedgeToken => ({ id: `no-${H}-${A}`, label: `Exact ${H}-${A} = No`, market: { kind: 'exact', h: H, a: A, side: 'no' }, pays: (s) => !exactP(H, A)(s) });
 // Whole-market O/U and BTTS-Yes tokens (2026-10-11 additions — the deepest Poly soccer books, no thin exact scores).
 const ouTok = (line: string, side: 'over' | 'under'): HedgeToken => ({
   id: `${side}-${line}`, label: `${side === 'over' ? 'Over' : 'Under'} ${line}`, market: { kind: 'ou', line, side },
@@ -290,48 +288,7 @@ export const COMBOS: Combo[] = [
     hedge: [ouTok('2.5', 'over'), exact(1, 0), exact(2, 0)],
     note: 'Loses on 3+ goals or a home win under 3 goals. Buy Over 2.5 + 1-0 + 2-0.',
   },
-
-  // ── 2026-12-28 (user, FC Porto vs. CD Nacional) — bets that WIN on one or two exact scores only. The hedge is NO on each winning
-  // score (the mirror of the rule above: instead of buying every losing outcome, buy "not the winning one").
-  // NO HANDICAP LEG (user, same day: "on builders u cannot have asian handicap"): the user's "Home -1.5" is replaced by a HOME TEAM
-  // TOTAL, which gives the same winning scores with the other two legs (checked on every score, combos.test.ts).
-  {
-    id: 'homeover2.5+btts+under4.5',
-    label: 'Home O2.5 + BTTS + U4.5',
-    legs: ['Home Total: Over 2.5', 'BTTS: Yes', 'Total Goals: Under 4.5'],
-    legCount: 3,
-    // home ≥ 3, away ≥ 1, at most 4 goals → 3-1 is the only score.
-    winPred: (s) => teamOver('home', 2.5)(s) && btts(s) && under(4.5)(s),
-    hedge: [noExact(3, 1)],
-    note: 'Wins ONLY on 3-1. One hedge: buy No on Exact 3-1.',
-  },
-  {
-    id: 'homeover1.5+bttsno+under3.5',
-    label: 'Home O1.5 + BTTS No + U3.5',
-    legs: ['Home Total: Over 1.5', 'BTTS: No', 'Total Goals: Under 3.5'],
-    legCount: 3,
-    // home ≥ 2 and not both score → away 0; at most 3 goals → 2-0 or 3-0.
-    winPred: (s) => teamOver('home', 1.5)(s) && !btts(s) && under(3.5)(s),
-    // TWO No tokens, the SAME number of shares each (= stake × coef). A loss pays both; a win (2-0 or 3-0) still pays the other
-    // one. So the lock costs the two prices MINUS 1 (hedgeBase = 1, hedge.ts) — but it ties up almost 2× the payout in capital.
-    hedge: [noExact(2, 0), noExact(3, 0)],
-    note: 'Wins ONLY on 2-0 or 3-0. Buy No on Exact 2-0 AND No on Exact 3-0, the same number of shares each (one of them still pays when the bet wins).',
-  },
 ];
-
-/**
- * How many hedge tokens pay on a WINNING score. 0 for a classic hedge (tokens = the losing outcomes). k "No on a winning exact
- * score" tokens give k-1: on a win all but one of them still pay. A losing score is then paid by base + 1 tokens (combos.test.ts
- * checks every score), so with equal shares the lock costs Σ price − base (hedge.ts).
- */
-export function hedgeBase(c: Combo): number {
-  let base = Infinity;
-  for (let h = 0; h <= MAX_GOALS; h++) for (let a = 0; a <= MAX_GOALS; a++) {
-    if (!c.winPred({ h, a })) continue;
-    base = Math.min(base, c.hedge.filter((t) => t.pays({ h, a })).length);
-  }
-  return Number.isFinite(base) ? base : 0;
-}
 
 /** Grid bound for verification — well beyond Poly's 3-3, to catch high-score leaks. */
 export const MAX_GOALS = 10;
