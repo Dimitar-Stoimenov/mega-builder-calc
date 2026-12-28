@@ -96,19 +96,19 @@ describe('computeHedge — No on exact scores', () => {
     ],
   };
   it('one token: No on 3-1 costs 1 - the Yes bid; test = coef * (1 - pEff)', () => {
-    const r = computeHedge(byId['home-1.5+btts+under4.5'], FX2, 20);
+    const r = computeHedge(byId['homeover2.5+btts+under4.5'], FX2, 20);
     expect(r.legs[0].cost).toBeCloseTo(0.94, 5);
     expect(r.totalPEff).toBeCloseTo(pEff(0.94), 5);
     expect(r.test).toBeCloseTo(20 * (1 - pEff(0.94)), 5);
     expect(r.kind).toBe('taker-lock');
   });
   it('two tokens, same shares each: one No still pays on a win, so the cost of the lock is the sum MINUS 1', () => {
-    const r = computeHedge(byId['home-1.5+bttsno+under3.5'], FX2, 7);
+    const r = computeHedge(byId['homeover1.5+bttsno+under3.5'], FX2, 7);
     expect(r.legs.map((l) => +l.cost.toFixed(2))).toEqual([0.9, 0.93]);
     // buy n = stake * coef shares of each: a loss pays 2n, a win pays n → the lock costs pEff(0.90) + pEff(0.93) - 1
     expect(r.totalPEff).toBeCloseTo(pEff(0.9) + pEff(0.93) - 1, 5);
     expect(r.test).toBeCloseTo(7 * (2 - pEff(0.9) - pEff(0.93)), 5);
     expect(r.kind).toBe('taker-lock');
-    expect(computeHedge(byId['home-1.5+bttsno+under3.5'], FX2, 5).kind).toBe('dead');
+    expect(computeHedge(byId['homeover1.5+bttsno+under3.5'], FX2, 5).kind).toBe('dead');
   });
 });

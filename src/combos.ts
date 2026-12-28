@@ -101,8 +101,6 @@ const yesHomeWin: HedgeToken = { id: 'home-win', label: 'Home Win = Yes', market
 const exact = (H: number, A: number): HedgeToken => ({ id: `${H}-${A}`, label: `Exact ${H}-${A}`, market: { kind: 'exact', h: H, a: A }, pays: exactP(H, A) });
 // NO on an exact score (2026-12-28): pays on EVERY score but that one — the whole lose-region of a bet that wins on one score only.
 const noExact = (H: number, A: number): HedgeToken => ({ id: `no-${H}-${A}`, label: `Exact ${H}-${A} = No`, market: { kind: 'exact', h: H, a: A, side: 'no' }, pays: (s) => !exactP(H, A)(s) });
-/** Home handicap -N.5: home wins by more than N goals. */
-const homeHcap = (line: number): ScorePred => ({ h, a }) => h - a + line > 0;
 // Whole-market O/U and BTTS-Yes tokens (2026-10-11 additions — the deepest Poly soccer books, no thin exact scores).
 const ouTok = (line: string, side: 'over' | 'under'): HedgeToken => ({
   id: `${side}-${line}`, label: `${side === 'over' ? 'Over' : 'Under'} ${line}`, market: { kind: 'ou', line, side },
@@ -295,23 +293,25 @@ export const COMBOS: Combo[] = [
 
   // ── 2026-12-28 (user, FC Porto vs. CD Nacional) — bets that WIN on one or two exact scores only. The hedge is NO on each winning
   // score (the mirror of the rule above: instead of buying every losing outcome, buy "not the winning one").
+  // NO HANDICAP LEG (user, same day: "on builders u cannot have asian handicap"): the user's "Home -1.5" is replaced by a HOME TEAM
+  // TOTAL, which gives the same winning scores with the other two legs (checked on every score, combos.test.ts).
   {
-    id: 'home-1.5+btts+under4.5',
-    label: 'Home -1.5 + BTTS + U4.5',
-    legs: ['Home Handicap: -1.5', 'BTTS: Yes', 'Total Goals: Under 4.5'],
+    id: 'homeover2.5+btts+under4.5',
+    label: 'Home O2.5 + BTTS + U4.5',
+    legs: ['Home Total: Over 2.5', 'BTTS: Yes', 'Total Goals: Under 4.5'],
     legCount: 3,
-    // home by 2+, both score, at most 4 goals: away ≥ 1 → home ≥ 3 → 3-1 is the only score (4-2 is 6 goals).
-    winPred: (s) => homeHcap(-1.5)(s) && btts(s) && under(4.5)(s),
+    // home ≥ 3, away ≥ 1, at most 4 goals → 3-1 is the only score.
+    winPred: (s) => teamOver('home', 2.5)(s) && btts(s) && under(4.5)(s),
     hedge: [noExact(3, 1)],
     note: 'Wins ONLY on 3-1. One hedge: buy No on Exact 3-1.',
   },
   {
-    id: 'home-1.5+bttsno+under3.5',
-    label: 'Home -1.5 + BTTS No + U3.5',
-    legs: ['Home Handicap: -1.5', 'BTTS: No', 'Total Goals: Under 3.5'],
+    id: 'homeover1.5+bttsno+under3.5',
+    label: 'Home O1.5 + BTTS No + U3.5',
+    legs: ['Home Total: Over 1.5', 'BTTS: No', 'Total Goals: Under 3.5'],
     legCount: 3,
-    // home by 2+ with a clean sheet (the away side cannot be the one that scores) and at most 3 goals: 2-0 or 3-0.
-    winPred: (s) => homeHcap(-1.5)(s) && !btts(s) && under(3.5)(s),
+    // home ≥ 2 and not both score → away 0; at most 3 goals → 2-0 or 3-0.
+    winPred: (s) => teamOver('home', 1.5)(s) && !btts(s) && under(3.5)(s),
     // TWO No tokens, the SAME number of shares each (= stake × coef). A loss pays both; a win (2-0 or 3-0) still pays the other
     // one. So the lock costs the two prices MINUS 1 (hedgeBase = 1, hedge.ts) — but it ties up almost 2× the payout in capital.
     hedge: [noExact(2, 0), noExact(3, 0)],

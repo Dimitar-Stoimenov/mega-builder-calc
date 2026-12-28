@@ -62,23 +62,26 @@ describe('combo library — exhaustive per-scoreline verification', () => {
 describe('"No on the winning exact score" options (user 2026-12-28, FC Porto vs. CD Nacional)', () => {
   const byId = Object.fromEntries(COMBOS.map((c) => [c.id, c]));
   const winners = (c: Combo) => allScores().filter((x) => c.winPred(x)).map((x) => `${x.h}-${x.a}`);
-  it('Home -1.5 + BTTS Yes + Under 4.5 wins ONLY on 3-1; the hedge is ONE token, No on 3-1', () => {
-    const c = byId['home-1.5+btts+under4.5'];
+  it('Home Total Over 2.5 + BTTS Yes + Under 4.5 wins ONLY on 3-1; the hedge is ONE token, No on 3-1', () => {
+    const c = byId['homeover2.5+btts+under4.5'];
     expect(winners(c)).toEqual(['3-1']);
     expect(c.hedge.map((t) => t.id)).toEqual(['no-3-1']);
     expect(hedgeBase(c)).toBe(0);
   });
-  it('Home -1.5 + BTTS No + Under 3.5 wins ONLY on 2-0 and 3-0; the hedge is No on 2-0 + No on 3-0 (one of them still pays on a win)', () => {
-    const c = byId['home-1.5+bttsno+under3.5'];
+  it('Home Total Over 1.5 + BTTS No + Under 3.5 wins ONLY on 2-0 and 3-0; the hedge is No on 2-0 + No on 3-0 (one of them still pays on a win)', () => {
+    const c = byId['homeover1.5+bttsno+under3.5'];
     expect(winners(c)).toEqual(['2-0', '3-0']);
     expect(c.hedge.map((t) => t.id)).toEqual(['no-2-0', 'no-3-0']);
     expect(hedgeBase(c)).toBe(1);
   });
   it('every older option has base 0 (nothing changes for them)', () => {
-    for (const c of COMBOS) if (!/^home-1\.5/.test(c.id)) expect(hedgeBase(c), c.id).toBe(0);
+    for (const c of COMBOS) if (!/^homeover\d/.test(c.id)) expect(hedgeBase(c), c.id).toBe(0);
+  });
+  it('no handicap leg anywhere (user 2026-12-28: "on builders u cannot have asian handicap")', () => {
+    for (const c of COMBOS) expect(c.legs.join(' | '), c.id).not.toMatch(/handicap/i);
   });
   it('the two new options are the LAST two of the list', () => {
-    expect(COMBOS.slice(-2).map((c) => c.id)).toEqual(['home-1.5+btts+under4.5', 'home-1.5+bttsno+under3.5']);
+    expect(COMBOS.slice(-2).map((c) => c.id)).toEqual(['homeover2.5+btts+under4.5', 'homeover1.5+bttsno+under3.5']);
   });
 });
 

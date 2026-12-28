@@ -90,9 +90,4 @@ describe('classify — free legs -> combo (order-independent)', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toMatch(/couldn't read/);
   });
-  it('reads a handicap leg (2026-12-28)', () => {
-    expect(parseLeg('Home -1.5')).toEqual({ t: 'hcap', team: 'home', line: -1.5 });
-    expect(parseLeg('home handicap: -1.5')).toEqual({ t: 'hcap', team: 'home', line: -1.5 });
-    expect(parseLeg('Home Win')).toEqual({ t: 'win', team: 'home' });
-  });
 });
