@@ -58,6 +58,8 @@ export const LEAGUES: Record<string, LeagueRef & { label: string }> = {
   // Süper Lig: tag 102564 (series 10292), read from Gamma /sports 2026-10-26 — 91 of the
   // first 100 open events are "X vs. Y" fixtures + their companion events.
   turkey: { tag: 102564, label: 'Turkey Süper Lig' },
+  // Primeira Liga: tag 101772, read off the live fixture por-por-nac-2026-12-28 (FC Porto vs. CD Nacional) on 2026-12-28 (user).
+  portugal: { tag: 101772, label: 'Portugal Primeira Liga' },
   tennis: { tag: 864, label: 'Tennis' },
   // CUSTOM: hand-picked games that sit in no league above. Add a game = add its Poly event
   // slug (the last part of its polymarket.com/event/… link). A played game drops out by itself.
