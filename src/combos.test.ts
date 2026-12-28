@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { COMBOS, MAX_GOALS, isPolyBuildable, type Combo, type Score } from './combos.ts';
+import { COMBOS, MAX_GOALS, hedgeBase, isPolyBuildable, type Combo, type Score } from './combos.ts';
 
 /** Every scoreline 0-0 … MAX-MAX (covers 4-0, 5-7, and beyond Poly's 3-3 grid). */
 function allScores(): Score[] {
@@ -24,14 +24,18 @@ describe('combo library — exhaustive per-scoreline verification', () => {
       });
 
       const { win, lose } = partition(c);
+      // tokens that pay on a score; `base` = how many pay on a WINNING score (0 for a classic hedge; k-1 for k "No on a winning
+      // exact score" tokens, user 2026-12-28) — a losing score must then be paid by exactly base + 1.
+      const paid = (x: Score) => c.hedge.filter((t) => t.pays(x)).length;
+      const base = hedgeBase(c);
 
       it('COMPLETE: the hedge pays on EVERY losing scoreline', () => {
-        const uncovered = lose.filter((s) => !c.hedge.some((t) => t.pays(s)));
+        const uncovered = lose.filter((s) => paid(s) < base + 1);
         expect(uncovered, `uncovered lose cells: ${uncovered.map((s) => `${s.h}-${s.a}`).join(', ')}`).toEqual([]);
       });
 
       it('CLEAN: the hedge pays on NO winning scoreline', () => {
-        const leaks = win.filter((s) => c.hedge.some((t) => t.pays(s)));
+        const leaks = win.filter((s) => paid(s) > base);
         expect(leaks, `hedge leaks onto win cells: ${leaks.map((s) => `${s.h}-${s.a}`).join(', ')}`).toEqual([]);
       });
 
@@ -48,11 +52,34 @@ describe('combo library — exhaustive per-scoreline verification', () => {
       it('DISJOINT: no scoreline is covered by more than one hedge token (clean sizing)', () => {
         // overlap muddies per-leg sizing (the away-Under-0.5 trap). We require a clean
         // partition: at most one token pays on any given score.
-        const overlaps = allScores().filter((s) => c.hedge.filter((t) => t.pays(s)).length > 1);
+        const overlaps = allScores().filter((s) => paid(s) > (c.winPred(s) ? base : base + 1));
         expect(overlaps.map((s) => `${s.h}-${s.a}`), 'scores covered by >1 token (overlap)').toEqual([]);
       });
     });
   }
+});
+
+describe('"No on the winning exact score" options (user 2026-12-28, FC Porto vs. CD Nacional)', () => {
+  const byId = Object.fromEntries(COMBOS.map((c) => [c.id, c]));
+  const winners = (c: Combo) => allScores().filter((x) => c.winPred(x)).map((x) => `${x.h}-${x.a}`);
+  it('Home -1.5 + BTTS Yes + Under 4.5 wins ONLY on 3-1; the hedge is ONE token, No on 3-1', () => {
+    const c = byId['home-1.5+btts+under4.5'];
+    expect(winners(c)).toEqual(['3-1']);
+    expect(c.hedge.map((t) => t.id)).toEqual(['no-3-1']);
+    expect(hedgeBase(c)).toBe(0);
+  });
+  it('Home -1.5 + BTTS No + Under 3.5 wins ONLY on 2-0 and 3-0; the hedge is No on 2-0 + No on 3-0 (one of them still pays on a win)', () => {
+    const c = byId['home-1.5+bttsno+under3.5'];
+    expect(winners(c)).toEqual(['2-0', '3-0']);
+    expect(c.hedge.map((t) => t.id)).toEqual(['no-2-0', 'no-3-0']);
+    expect(hedgeBase(c)).toBe(1);
+  });
+  it('every older option has base 0 (nothing changes for them)', () => {
+    for (const c of COMBOS) if (!/^home-1\.5/.test(c.id)) expect(hedgeBase(c), c.id).toBe(0);
+  });
+  it('the two new options are the LAST two of the list', () => {
+    expect(COMBOS.slice(-2).map((c) => c.id)).toEqual(['home-1.5+btts+under4.5', 'home-1.5+bttsno+under3.5']);
+  });
 });
 
 describe('spot-check key scorelines against decompositions (human-readable)', () => {

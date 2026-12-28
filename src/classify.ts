@@ -18,7 +18,8 @@ export type Leg =
   | { t: 'dc'; kind: '1x' | '12' | 'x2' } // double chance
   | { t: 'over'; line: number }
   | { t: 'under'; line: number }
-  | { t: 'teamOver'; team: 'home' | 'away'; line: number };
+  | { t: 'teamOver'; team: 'home' | 'away'; line: number }
+  | { t: 'hcap'; team: 'home' | 'away'; line: number }; // handicap, e.g. home -1.5 (2026-12-28)
 
 /** Parse one free-typed leg string to a canonical Leg, or null if unrecognised. */
 export function parseLeg(raw: string): Leg | null {
@@ -30,6 +31,10 @@ export function parseLeg(raw: string): Leg | null {
 
   // BTTS / both teams to score / gg
   if (/\bbtts\b|both teams? to score|\bgg\b/.test(s) && !/no|\bng\b/.test(s)) return { t: 'btts' };
+
+  // handicap ("home -1.5", "Home Handicap: -1.5") — before the win rules
+  const hc = /^(home|away)\b[^\d+-]*([+-]\s*\d+(?:\.5)?)\s*$/.exec(s);
+  if (hc) return { t: 'hcap', team: hc[1] as 'home' | 'away', line: parseFloat(hc[2].replace(/\s+/g, '')) };
 
   // double chance
   if (/\b1x\b|home or draw|draw or home/.test(s)) return { t: 'dc', kind: '1x' };
@@ -71,6 +76,7 @@ export function signature(legs: Leg[]): string {
         case 'over': return `over:${l.line}`;
         case 'under': return `under:${l.line}`;
         case 'teamOver': return `tover:${l.team}:${l.line}`;
+        case 'hcap': return `hcap:${l.team}:${l.line}`;
       }
     })
     .sort()
@@ -94,6 +100,8 @@ function comboLegToTypable(label: string): string {
   if (/12|home or away/.test(s)) return '12';
   if (/x2|draw or away/.test(s)) return 'x2';
   if (/result:\s*draw|^draw$/.test(s)) return 'draw';
+  const hc = /(home|away) handicap:\s*([+-]\d+(?:\.5)?)/.exec(s);
+  if (hc) return `${hc[1]} ${hc[2]}`;
   if (/home win/.test(s)) return 'home win';
   if (/away win/.test(s)) return 'away win';
   let m = /(home|away) total:\s*over\s*(\d+(?:\.\d)?)/.exec(s);

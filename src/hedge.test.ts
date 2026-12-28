@@ -84,3 +84,31 @@ describe('shared-city team win resolution (the +306% bug)', () => {
     expect(r.edgePct).toBeLessThan(0);
   });
 });
+
+// "No on the winning exact score" (user 2026-12-28). Prices below are hand-built test inputs.
+describe('computeHedge — No on exact scores', () => {
+  const FX2: Fixture = {
+    title: 'Home FC vs. Away FC', start: '2026-12-28T20:15:00Z',
+    markets: [
+      { question: 'Exact Score: Home FC 3 - 1 Away FC?', outcomes: ['Yes', 'No'], bestBid: 0.06, bestAsk: 0.08 },
+      { question: 'Exact Score: Home FC 2 - 0 Away FC?', outcomes: ['Yes', 'No'], bestBid: 0.10, bestAsk: 0.12 },
+      { question: 'Exact Score: Home FC 3 - 0 Away FC?', outcomes: ['Yes', 'No'], bestBid: 0.07, bestAsk: 0.09 },
+    ],
+  };
+  it('one token: No on 3-1 costs 1 - the Yes bid; test = coef * (1 - pEff)', () => {
+    const r = computeHedge(byId['home-1.5+btts+under4.5'], FX2, 20);
+    expect(r.legs[0].cost).toBeCloseTo(0.94, 5);
+    expect(r.totalPEff).toBeCloseTo(pEff(0.94), 5);
+    expect(r.test).toBeCloseTo(20 * (1 - pEff(0.94)), 5);
+    expect(r.kind).toBe('taker-lock');
+  });
+  it('two tokens, same shares each: one No still pays on a win, so the cost of the lock is the sum MINUS 1', () => {
+    const r = computeHedge(byId['home-1.5+bttsno+under3.5'], FX2, 7);
+    expect(r.legs.map((l) => +l.cost.toFixed(2))).toEqual([0.9, 0.93]);
+    // buy n = stake * coef shares of each: a loss pays 2n, a win pays n → the lock costs pEff(0.90) + pEff(0.93) - 1
+    expect(r.totalPEff).toBeCloseTo(pEff(0.9) + pEff(0.93) - 1, 5);
+    expect(r.test).toBeCloseTo(7 * (2 - pEff(0.9) - pEff(0.93)), 5);
+    expect(r.kind).toBe('taker-lock');
+    expect(computeHedge(byId['home-1.5+bttsno+under3.5'], FX2, 5).kind).toBe('dead');
+  });
+});

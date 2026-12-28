@@ -8,9 +8,12 @@
 //     coef * (1 - Σ pEff(legCost)) > 1
 // where pEff(c) = c + FEE*c*(1-c) is the fee-adjusted taker cost of one leg, and the
 // legs are mutually exclusive (a Σ of disjoint outcomes ≤ 1). Edge% = (test-1)*100.
+//
+// "No on a winning exact score" hedges (2026-12-28): k tokens, the same shares each — a loss pays all k, a win still pays
+// k-1 (hedgeBase). Those k-1 come back either way, so the lock costs Σ pEff − (k-1); one token (k = 1) is the plain formula.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { Combo, HedgeToken } from './combos.ts';
+import { hedgeBase, type Combo, type HedgeToken } from './combos.ts';
 import { resolveQuote, type Fixture } from './gamma.ts';
 
 export const FEE = 0.05; // Poly sports taker fee
@@ -97,7 +100,7 @@ export function computeHedge(
     });
   }
 
-  const totalPEff = legs.reduce((s, l) => s + pEff(l.cost), 0);
+  const totalPEff = legs.reduce((s, l) => s + pEff(l.cost), 0) - hedgeBase(combo);
   const test = coef * (1 - totalPEff);
   const edgePct = (test - 1) * 100;
 
